@@ -1,0 +1,165 @@
+"""Relational metadata model.
+
+Vectors live in Chroma; this schema stores ownership, lifecycle state, and
+conversation history. ``owner_id`` is an external identity (from the auth
+layer), deliberately not a foreign key so local accounts can be added later
+without reshaping every table.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    Enum as SAEnum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.enums import ChatRole, DocumentStatus
+from app.db.base import Base
+from app.utils.ids import new_id
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+DOCUMENT_STATUS = SAEnum(
+    DocumentStatus,
+    native_enum=False,
+    values_callable=lambda enum: [member.value for member in enum],
+    length=20,
+    validate_strings=True,
+    create_constraint=True,
+)
+
+CHAT_ROLE = SAEnum(
+    ChatRole,
+    native_enum=False,
+    values_callable=lambda enum: [member.value for member in enum],
+    length=20,
+    validate_strings=True,
+    create_constraint=True,
+)
+
+
+class KnowledgeBase(Base, TimestampMixin):
+    """A user-owned, physically isolated vector collection."""
+
+    __tablename__ = "knowledge_bases"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "name", name="uq_knowledge_bases_owner_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    embedding_model: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Physical Chroma collection name; stored so renames never move vectors.
+    vector_collection: Mapped[str] = mapped_column(
+        String(128), nullable=False, unique=True
+    )
+
+    documents: Mapped[list[Document]] = relationship(
+        back_populates="knowledge_base",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    chat_sessions: Mapped[list[ChatSession]] = relationship(
+        back_populates="knowledge_base",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class Document(Base, TimestampMixin):
+    """An uploaded source file and its ingestion state."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        UniqueConstraint(
+            "knowledge_base_id", "sha256", name="uq_documents_kb_sha256"
+        ),
+        Index("ix_documents_kb_status", "knowledge_base_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), nullable=False
+    )
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str | None] = mapped_column(String(127), nullable=True)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    storage_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    status: Mapped[DocumentStatus] = mapped_column(
+        DOCUMENT_STATUS, default=DocumentStatus.UPLOADED, nullable=False
+    )
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    knowledge_base: Mapped[KnowledgeBase] = relationship(back_populates="documents")
+
+
+class ChatSession(Base, TimestampMixin):
+    """A conversation scoped to one knowledge base."""
+
+    __tablename__ = "chat_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    knowledge_base: Mapped[KnowledgeBase] = relationship(
+        back_populates="chat_sessions"
+    )
+    messages: Mapped[list[ChatMessage]] = relationship(
+        back_populates="session",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ChatMessage.created_at",
+    )
+
+
+class ChatMessage(Base):
+    """One turn in a conversation, optionally carrying retrieved citations."""
+
+    __tablename__ = "chat_messages"
+    __table_args__ = (
+        Index("ix_chat_messages_session_created", "session_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[ChatRole] = mapped_column(CHAT_ROLE, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    citations: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+    session: Mapped[ChatSession] = relationship(back_populates="messages")

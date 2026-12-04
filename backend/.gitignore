@@ -1,6 +1,6 @@
 venv/
 __pycache__/
-.env
+tests/
 chroma_db/
-data/uploads/
+.env
 *.pyc
