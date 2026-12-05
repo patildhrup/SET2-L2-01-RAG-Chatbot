@@ -10,13 +10,11 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
 from fastapi.responses import StreamingResponse
-from langchain_core.language_models import BaseChatModel
-
 from app.api.deps import (
-    ChatModelDep,
     ChatServiceDep,
     CurrentUserDep,
     DbSession,
+    GenerationServiceDep,
 )
 from app.schemas.chat import (
     ChatMessageListResponse,
@@ -27,6 +25,7 @@ from app.schemas.chat import (
     ChatSessionRead,
 )
 from app.services.chat import ChatService, ChatTurn
+from app.services.generation import GenerationService, NO_CONTEXT_ANSWER
 
 logger = logging.getLogger(__name__)
 
@@ -40,31 +39,13 @@ def _sse(event: str, data: dict[str, Any]) -> str:
     )
 
 
-def _content_text(content: Any) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts: list[str] = []
-        for item in content:
-            if isinstance(item, str):
-                parts.append(item)
-            elif isinstance(item, dict):
-                text = item.get("text") or item.get("content")
-                if isinstance(text, str):
-                    parts.append(text)
-        return "".join(parts)
-    if content is None:
-        return ""
-    return str(content)
-
-
 async def _stream_answer(
     *,
     service: ChatService,
     session,
     owner_id: str,
     turn: ChatTurn,
-    model: BaseChatModel,
+    generation: GenerationService,
 ) -> AsyncIterator[str]:
     yield _sse(
         "start",
@@ -78,8 +59,7 @@ async def _stream_answer(
 
     parts: list[str] = []
     try:
-        async for chunk in model.astream(turn.prompt_messages):
-            text = _content_text(getattr(chunk, "content", ""))
+        async for text in generation.stream(messages=turn.prompt_messages):
             if text:
                 parts.append(text)
                 yield _sse("token", {"content": text})
@@ -94,7 +74,7 @@ async def _stream_answer(
             content="".join(parts),
         )
         raise
-    except Exception:
+    except Exception as exc:
         logger.exception(
             "Chat stream failed",
             extra={"session_id": turn.chat_session.id},
@@ -106,20 +86,15 @@ async def _stream_answer(
             turn=turn,
             content="".join(parts),
         )
-        yield _sse(
-            "error",
-            {
-                "message": (
-                    "The assistant could not complete the response. "
-                    "Please try again."
-                )
-            },
+        message = getattr(exc, "message", None) or (
+            "The assistant could not complete the response. Please try again."
         )
+        yield _sse("error", {"message": str(message)})
         return
 
     answer = "".join(parts).strip()
     if not answer:
-        answer = (
+        answer = NO_CONTEXT_ANSWER if not turn.citations else (
             "I could not generate an answer from the available documents."
         )
     try:
@@ -268,7 +243,7 @@ def send_message(
     payload: ChatRequest,
     current_user: CurrentUserDep,
     service: ChatServiceDep,
-    model: ChatModelDep,
+    generation: GenerationServiceDep,
     session: DbSession,
 ) -> StreamingResponse:
     turn = service.begin_turn(
@@ -287,7 +262,7 @@ def send_message(
             session=session,
             owner_id=current_user.owner_id,
             turn=turn,
-            model=model,
+            generation=generation,
         ),
         media_type="text/event-stream",
         headers={

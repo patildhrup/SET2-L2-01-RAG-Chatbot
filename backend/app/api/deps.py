@@ -26,6 +26,7 @@ from app.db.repositories.users import UserRepository
 from app.services.auth import AuthService
 from app.services.chat import ChatService
 from app.services.embeddings import EmbeddingService
+from app.services.generation import GenerationService
 from app.services.ingestion.service import IngestionService
 from app.services.ingestion.storage import DocumentStorage
 from app.services.ingestion.validation import UploadValidator
@@ -208,6 +209,13 @@ def get_chat_model(
         ) from exc
 
 
+def get_generation_service(
+    model: Annotated[BaseChatModel, Depends(get_chat_model)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> GenerationService:
+    return GenerationService(model=model, settings=settings)
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 DbSession = Annotated[Session, Depends(get_db_session)]
 CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
@@ -229,3 +237,4 @@ KnowledgeBaseServiceDep = Annotated[
 ]
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
 ChatModelDep = Annotated[BaseChatModel, Depends(get_chat_model)]
+GenerationServiceDep = Annotated[GenerationService, Depends(get_generation_service)]

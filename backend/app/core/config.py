@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     groq_model: str = "llama-3.3-70b-versatile"
     llm_temperature: float = Field(default=0.1, ge=0.0, le=2.0)
     llm_max_tokens: int = Field(default=1024, ge=64, le=8192)
+    llm_timeout_seconds: float = Field(default=30.0, ge=1.0, le=300.0)
+    llm_max_retries: int = Field(default=2, ge=0, le=6)
+    llm_retry_backoff_seconds: float = Field(default=0.5, ge=0.0, le=30.0)
+    llm_retry_max_backoff_seconds: float = Field(default=8.0, ge=0.0, le=120.0)
     chat_history_messages: int = Field(default=12, ge=0, le=100)
 
     # --- Retrieval / ingestion ------------------------------------------
