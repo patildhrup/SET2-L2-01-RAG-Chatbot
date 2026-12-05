@@ -61,6 +61,19 @@ CHAT_ROLE = SAEnum(
 )
 
 
+class User(Base, TimestampMixin):
+    """Local account used by the token-based authentication layer."""
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    email: Mapped[str] = mapped_column(
+        String(320), unique=True, index=True, nullable=False
+    )
+    full_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+
+
 class KnowledgeBase(Base, TimestampMixin):
     """A user-owned, physically isolated vector collection."""
 

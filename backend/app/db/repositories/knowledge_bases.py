@@ -27,14 +27,18 @@ class KnowledgeBaseRepository:
         description: str | None,
         embedding_model: str,
         vector_collection: str,
+        knowledge_base_id: str | None = None,
     ) -> KnowledgeBase:
-        knowledge_base = KnowledgeBase(
-            owner_id=owner_id,
-            name=name.strip(),
-            description=description,
-            embedding_model=embedding_model,
-            vector_collection=vector_collection,
-        )
+        values: dict[str, object] = {
+            "owner_id": owner_id,
+            "name": name.strip(),
+            "description": description,
+            "embedding_model": embedding_model,
+            "vector_collection": vector_collection,
+        }
+        if knowledge_base_id is not None:
+            values["id"] = knowledge_base_id
+        knowledge_base = KnowledgeBase(**values)
         self._session.add(knowledge_base)
         self._session.flush()
         return knowledge_base

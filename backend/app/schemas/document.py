@@ -27,3 +27,11 @@ class DocumentListResponse(APIModel):
     total: int
     limit: int
     offset: int
+
+
+class DocumentStats(APIModel):
+    total: int
+    uploaded: int
+    processing: int
+    completed: int
+    failed: int

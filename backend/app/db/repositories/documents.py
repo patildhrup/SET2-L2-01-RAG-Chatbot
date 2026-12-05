@@ -119,6 +119,27 @@ class DocumentRepository:
         )
         return self._session.scalar(statement) or 0
 
+    def count_by_status(
+        self, *, knowledge_base_id: str, owner_id: str
+    ) -> dict[DocumentStatus, int]:
+        statement = (
+            select(Document.status, func.count())
+            .select_from(Document)
+            .join(KnowledgeBase, KnowledgeBase.id == Document.knowledge_base_id)
+            .where(
+                Document.knowledge_base_id == knowledge_base_id,
+                KnowledgeBase.owner_id == owner_id,
+            )
+            .group_by(Document.status)
+        )
+        return {
+            status: count for status, count in self._session.execute(statement)
+        }
+
+    def delete(self, document: Document) -> None:
+        self._session.delete(document)
+        self._session.flush()
+
     def update_status(
         self,
         document: Document,

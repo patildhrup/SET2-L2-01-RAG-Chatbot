@@ -1,4 +1,4 @@
-"""Typed application settings loaded from the environment.
+﻿"""Typed application settings loaded from the environment.
 
 This module is the single source of truth for configuration. It has no
 dependencies on FastAPI, the database, or any service so that every layer can
@@ -78,11 +78,23 @@ class Settings(BaseSettings):
     embedding_trust_remote_code: bool = False
     embedding_show_progress: bool = False
 
+    # --- Authentication --------------------------------------------------
+    # HMAC secret for signed access tokens. Override in every deployment.
+    auth_secret_key: SecretStr = SecretStr("dev-only-change-me")
+    auth_token_ttl_minutes: int = Field(default=1440, ge=5, le=43200)
+    auth_password_min_length: int = Field(default=8, ge=8, le=128)
+    # Local development seam: keep accepting X-User-Id when enabled.
+    auth_allow_legacy_header: bool = True
+    # Firebase (optional): enables /auth/firebase token exchange.
+    firebase_api_key: SecretStr | None = None
+    firebase_project_id: str | None = None
+
     # --- LLM -------------------------------------------------------------
     groq_api_key: SecretStr | None = None
     groq_model: str = "llama-3.3-70b-versatile"
     llm_temperature: float = Field(default=0.1, ge=0.0, le=2.0)
     llm_max_tokens: int = Field(default=1024, ge=64, le=8192)
+    chat_history_messages: int = Field(default=12, ge=0, le=100)
 
     # --- Retrieval / ingestion ------------------------------------------
     retrieval_top_k: int = Field(default=4, ge=1, le=50)
@@ -157,6 +169,22 @@ class Settings(BaseSettings):
             raise ValueError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE")
         return self
 
+    @model_validator(mode="after")
+    def _validate_auth(self) -> Settings:
+        if self.environment == "production":
+            if self.auth_allow_legacy_header:
+                raise ValueError(
+                    "AUTH_ALLOW_LEGACY_HEADER must be false in production"
+                )
+            if (
+                self.auth_secret_key.get_secret_value()
+                == "dev-only-change-me"
+            ):
+                raise ValueError(
+                    "AUTH_SECRET_KEY must be configured in production"
+                )
+        return self
+
     # --- Derived paths ---------------------------------------------------
     @property
     def resolved_uploads_dir(self) -> Path:
@@ -193,3 +221,4 @@ def get_settings() -> Settings:
     an explicit ``Settings`` instance to ``create_app``.
     """
     return Settings()
+
