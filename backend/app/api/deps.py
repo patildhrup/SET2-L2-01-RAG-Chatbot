@@ -126,11 +126,16 @@ def get_retrieval_service(
     vector_store: Annotated[
         ChromaVectorStoreFactory, Depends(get_vector_store)
     ],
+    embeddings: Annotated[EmbeddingService, Depends(get_embeddings)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> RetrievalService:
     return RetrievalService(
         vector_store=vector_store,
+        embeddings=embeddings,
         default_top_k=settings.retrieval_top_k,
+        default_score_threshold=settings.retrieval_score_threshold,
+        default_fetch_k=settings.retrieval_fetch_k,
+        default_mmr_lambda=settings.retrieval_mmr_lambda,
     )
 
 

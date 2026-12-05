@@ -151,6 +151,12 @@ class ChatService:
             collection_name=knowledge_base.vector_collection,
             query=message,
             top_k=top_k,
+            owner_id=owner_id,
+            knowledge_base_id=knowledge_base.id,
+            score_threshold=self._settings.retrieval_score_threshold,
+            use_mmr=self._settings.retrieval_use_mmr,
+            mmr_lambda=self._settings.retrieval_mmr_lambda,
+            fetch_k=self._settings.retrieval_fetch_k,
         )
         citations = [chunk.citation() for chunk in chunks]
 

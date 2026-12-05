@@ -45,6 +45,11 @@ class ChromaVectorStoreFactory:
         self._client = client
         self._embeddings = embeddings
 
+    @property
+    def embeddings(self) -> Embeddings:
+        """Expose the embedder so retrieval can use the same query embedding."""
+        return self._embeddings
+
     def prepare_embeddings(self) -> None:
         """Load the embedding model before metadata is built.
 

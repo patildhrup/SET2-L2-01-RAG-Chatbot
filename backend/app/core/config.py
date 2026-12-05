@@ -98,6 +98,10 @@ class Settings(BaseSettings):
 
     # --- Retrieval / ingestion ------------------------------------------
     retrieval_top_k: int = Field(default=4, ge=1, le=50)
+    retrieval_fetch_k: int = Field(default=20, ge=1, le=100)
+    retrieval_score_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    retrieval_use_mmr: bool = False
+    retrieval_mmr_lambda: float = Field(default=0.5, ge=0.0, le=1.0)
     chunk_size: int = Field(default=1000, ge=100, le=8000)
     chunk_overlap: int = Field(default=150, ge=0)
     max_upload_mb: int = Field(default=25, ge=1, le=512)
