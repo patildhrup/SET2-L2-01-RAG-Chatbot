@@ -25,6 +25,7 @@ class DocumentRepository:
         *,
         document_id: str,
         knowledge_base_id: str,
+        owner_id: str,
         filename: str,
         content_type: str | None,
         size_bytes: int,
@@ -33,11 +34,12 @@ class DocumentRepository:
     ) -> Document:
         document = Document(
             id=document_id,
+            owner_id=owner_id,
             knowledge_base_id=knowledge_base_id,
             filename=filename,
             content_type=content_type,
-            size_bytes=size_bytes,
-            sha256=sha256,
+            file_size=size_bytes,
+            file_hash=sha256,
             storage_path=storage_path,
             status=DocumentStatus.UPLOADED,
         )
@@ -45,59 +47,41 @@ class DocumentRepository:
         self._session.flush()
         return document
 
-    def find_by_hash(
-        self, *, knowledge_base_id: str, sha256: str
-    ) -> Document | None:
+    def find_by_hash(self, *, knowledge_base_id: str, sha256: str) -> Document | None:
         return self._session.scalar(
             select(Document).where(
                 Document.knowledge_base_id == knowledge_base_id,
-                Document.sha256 == sha256,
+                Document.file_hash == sha256,
             )
         )
 
     def get_for_owner(
-        self,
-        document_id: str,
-        *,
-        knowledge_base_id: str,
-        owner_id: str,
+        self, document_id: str, *, knowledge_base_id: str, owner_id: str
     ) -> Document | None:
         return self._session.scalar(
-            select(Document)
-            .join(KnowledgeBase, KnowledgeBase.id == Document.knowledge_base_id)
-            .where(
+            select(Document).where(
                 Document.id == document_id,
                 Document.knowledge_base_id == knowledge_base_id,
-                KnowledgeBase.owner_id == owner_id,
+                Document.owner_id == owner_id,
             )
         )
 
-    def get_for_processing(
-        self, document_id: str, *, owner_id: str
-    ) -> Document | None:
+    def get_for_processing(self, document_id: str, *, owner_id: str) -> Document | None:
         return self._session.scalar(
-            select(Document)
-            .join(KnowledgeBase, KnowledgeBase.id == Document.knowledge_base_id)
-            .where(
+            select(Document).where(
                 Document.id == document_id,
-                KnowledgeBase.owner_id == owner_id,
+                Document.owner_id == owner_id,
             )
         )
 
     def list_for_owner(
-        self,
-        *,
-        knowledge_base_id: str,
-        owner_id: str,
-        limit: int = 50,
-        offset: int = 0,
+        self, *, knowledge_base_id: str, owner_id: str, limit: int = 50, offset: int = 0
     ) -> Sequence[Document]:
         statement = (
             select(Document)
-            .join(KnowledgeBase, KnowledgeBase.id == Document.knowledge_base_id)
             .where(
                 Document.knowledge_base_id == knowledge_base_id,
-                KnowledgeBase.owner_id == owner_id,
+                Document.owner_id == owner_id,
             )
             .order_by(Document.created_at.desc())
             .limit(limit)
@@ -105,51 +89,40 @@ class DocumentRepository:
         )
         return self._session.scalars(statement).all()
 
-    def count_for_owner(
-        self, *, knowledge_base_id: str, owner_id: str
-    ) -> int:
-        statement = (
-            select(func.count())
-            .select_from(Document)
-            .join(KnowledgeBase, KnowledgeBase.id == Document.knowledge_base_id)
-            .where(
-                Document.knowledge_base_id == knowledge_base_id,
-                KnowledgeBase.owner_id == owner_id,
+    def count_for_owner(self, *, knowledge_base_id: str, owner_id: str) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(Document)
+                .where(
+                    Document.knowledge_base_id == knowledge_base_id,
+                    Document.owner_id == owner_id,
+                )
             )
+            or 0
         )
-        return self._session.scalar(statement) or 0
 
     def count_by_status(
         self, *, knowledge_base_id: str, owner_id: str
     ) -> dict[DocumentStatus, int]:
         statement = (
             select(Document.status, func.count())
-            .select_from(Document)
-            .join(KnowledgeBase, KnowledgeBase.id == Document.knowledge_base_id)
             .where(
                 Document.knowledge_base_id == knowledge_base_id,
-                KnowledgeBase.owner_id == owner_id,
+                Document.owner_id == owner_id,
             )
             .group_by(Document.status)
         )
-        return {
-            status: count for status, count in self._session.execute(statement)
-        }
+        return dict(self._session.execute(statement).all())
 
     def delete(self, document: Document) -> None:
         self._session.delete(document)
-        self._session.flush()
 
     def update_status(
-        self,
-        document: Document,
-        status: DocumentStatus,
-        *,
-        error_message: str | None = None,
-        chunk_count: int | None = None,
+        self, document: Document, status: DocumentStatus, *, error_message: str | None = None, chunk_count: int | None = None
     ) -> None:
         document.status = status
         document.error_message = error_message
         if chunk_count is not None:
-            document.chunk_count = chunk_count
+            document.total_chunks = chunk_count
         self._session.flush()

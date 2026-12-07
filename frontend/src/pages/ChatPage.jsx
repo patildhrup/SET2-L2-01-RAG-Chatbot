@@ -61,7 +61,7 @@ export default function ChatPage() {
   useEffect(() => {
     if (routeSessionId) return;
     if (sessions.length > 0) {
-      navigate(`/chat/${sessions[0].id}`, { replace: true });
+      navigate(`/app/chat/${sessions[0].id}`, { replace: true });
     }
   }, [routeSessionId, sessions, navigate]);
 
@@ -131,7 +131,7 @@ export default function ChatPage() {
 
   const handleSelectSession = (sessionId) => {
     setMobileSidebarOpen(false);
-    navigate(`/chat/${sessionId}`);
+    navigate(`/app/chat/${sessionId}`);
   };
 
   const handleNewConversation = async () => {
@@ -142,7 +142,7 @@ export default function ChatPage() {
       const session = await createSession();
       setMessages([]);
       setMessagesStatus('ready');
-      navigate(`/chat/${session.id}`);
+      navigate(`/app/chat/${session.id}`);
       setMobileSidebarOpen(false);
     } catch (error) {
       setChatError(getErrorMessage(error, 'Could not create a new conversation.'));
@@ -162,7 +162,7 @@ export default function ChatPage() {
         const next = remaining[0] ?? null;
         setMessages([]);
         setMessagesStatus(next ? 'loading' : 'idle');
-        navigate(next ? `/chat/${next.id}` : '/chat', { replace: true });
+        navigate(next ? `/app/chat/${next.id}` : '/app/chat', { replace: true });
       }
     } catch (error) {
       setChatError(getErrorMessage(error, 'Could not delete the conversation.'));
@@ -187,7 +187,7 @@ export default function ChatPage() {
       try {
         const session = await createSession();
         sessionId = session.id;
-        navigate(`/chat/${sessionId}`, { replace: true });
+        navigate(`/app/chat/${sessionId}`, { replace: true });
       } catch (error) {
         setChatError(getErrorMessage(error, 'Could not start a conversation.'));
         setIsCreatingSession(false);

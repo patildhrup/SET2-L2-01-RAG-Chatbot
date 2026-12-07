@@ -1,4 +1,4 @@
-"""Tenant-scoped persistence for local user accounts."""
+"""Tenant-scoped persistence for user accounts."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ class UserRepository:
         *,
         email: str,
         full_name: str | None,
-        password_hash: str,
+        password_hash: str | None,
     ) -> User:
         user = User(
             email=email,

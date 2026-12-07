@@ -34,6 +34,7 @@ class ChatSessionCreate(APIModel):
 
 class ChatSessionRead(APIModel):
     id: str
+    owner_id: str
     knowledge_base_id: str
     title: str | None
     created_at: datetime
@@ -49,10 +50,10 @@ class ChatSessionListResponse(APIModel):
 
 class ChatMessageRead(APIModel):
     id: str
-    session_id: str
+    conversation_id: str
     role: ChatRole
     content: str
-    citations: list[Citation] | None
+    sources: list[Citation] | None = None
     created_at: datetime
 
 
@@ -63,6 +64,7 @@ class ChatMessageListResponse(APIModel):
 class ChatRequest(APIModel):
     message: str = Field(min_length=1, max_length=8000)
     top_k: int | None = Field(default=None, ge=1, le=20)
+    conversation_id: str | None = Field(default=None, description="Conversation ID for flat endpoints")
 
     @field_validator("message")
     @classmethod

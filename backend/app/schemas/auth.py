@@ -14,9 +14,9 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 class UserRead(APIModel):
     id: str
-    email: str
-    full_name: str | None
-    created_at: datetime
+    email: str | None = None
+    full_name: str | None = None
+    created_at: datetime | None = None
 
 
 class RegisterRequest(APIModel):
@@ -81,3 +81,13 @@ class FirebaseAuthRequest(APIModel):
             return None
         value = value.strip()
         return value or None
+
+
+class RefreshRequest(APIModel):
+    refresh_token: str = Field(min_length=10)
+
+
+class RefreshResponse(APIModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_at: datetime

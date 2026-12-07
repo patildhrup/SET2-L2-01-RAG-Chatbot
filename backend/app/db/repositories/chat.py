@@ -47,35 +47,21 @@ class ChatSessionRepository:
         limit: int = 50,
         offset: int = 0,
     ) -> Sequence[ChatSession]:
-        statement = select(ChatSession).where(
-            ChatSession.owner_id == owner_id
-        )
-        if knowledge_base_id is not None:
-            statement = statement.where(
-                ChatSession.knowledge_base_id == knowledge_base_id
-            )
         statement = (
-            statement.order_by(ChatSession.updated_at.desc())
+            select(ChatSession)
+            .where(ChatSession.owner_id == owner_id)
+            .order_by(ChatSession.updated_at.desc())
             .limit(limit)
             .offset(offset)
         )
+        if knowledge_base_id is not None:
+            statement = statement.where(ChatSession.knowledge_base_id == knowledge_base_id)
         return self._session.scalars(statement).all()
 
-    def count(
-        self,
-        *,
-        owner_id: str,
-        knowledge_base_id: str | None = None,
-    ) -> int:
-        statement = (
-            select(func.count())
-            .select_from(ChatSession)
-            .where(ChatSession.owner_id == owner_id)
-        )
+    def count(self, *, owner_id: str, knowledge_base_id: str | None = None) -> int:
+        statement = select(func.count()).select_from(ChatSession).where(ChatSession.owner_id == owner_id)
         if knowledge_base_id is not None:
-            statement = statement.where(
-                ChatSession.knowledge_base_id == knowledge_base_id
-            )
+            statement = statement.where(ChatSession.knowledge_base_id == knowledge_base_id)
         return self._session.scalar(statement) or 0
 
     def update_title(self, chat_session: ChatSession, title: str) -> None:
@@ -88,7 +74,6 @@ class ChatSessionRepository:
 
     def delete(self, chat_session: ChatSession) -> None:
         self._session.delete(chat_session)
-        self._session.flush()
 
 
 class ChatMessageRepository:
@@ -99,35 +84,27 @@ class ChatMessageRepository:
         self,
         *,
         session_id: str,
+        owner_id: str,
         role: ChatRole,
         content: str,
         citations: list[dict] | None = None,
     ) -> ChatMessage:
-        message = ChatMessage(
-            session_id=session_id,
+        chat_message = ChatMessage(
+            conversation_id=session_id,
             role=role,
             content=content,
-            citations=citations,
+            sources=citations,
         )
-        self._session.add(message)
+        self._session.add(chat_message)
         self._session.flush()
-        return message
+        return chat_message
 
     def list_for_session(
-        self,
-        session_id: str,
-        *,
-        owner_id: str,
-        limit: int = 200,
+        self, session_id: str, *, owner_id: str, limit: int = 200
     ) -> Sequence[ChatMessage]:
-        statement = (
+        return self._session.scalars(
             select(ChatMessage)
-            .join(ChatSession, ChatSession.id == ChatMessage.session_id)
-            .where(
-                ChatMessage.session_id == session_id,
-                ChatSession.owner_id == owner_id,
-            )
+            .where(ChatMessage.conversation_id == session_id)
             .order_by(ChatMessage.created_at.asc())
             .limit(limit)
-        )
-        return self._session.scalars(statement).all()
+        ).all()

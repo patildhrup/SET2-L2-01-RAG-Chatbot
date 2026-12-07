@@ -8,7 +8,6 @@ no Chroma, and no text processing happen here.
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Query, UploadFile, status
@@ -25,8 +24,7 @@ from app.api.deps import (
 )
 from app.core.enums import DocumentStatus
 from app.core.exceptions import NotFoundError
-from app.db.models import Document, KnowledgeBase
-from app.db.repositories.knowledge_bases import KnowledgeBaseRepository
+from app.db.models import KnowledgeBase
 from app.schemas.document import (
     DocumentListResponse,
     DocumentRead,
@@ -45,11 +43,9 @@ def _require_knowledge_base(
     knowledge_base_id: str,
     *,
     owner_id: str,
-    knowledge_bases: KnowledgeBaseRepository,
+    knowledge_bases: KnowledgeBaseRepoDep,
 ) -> KnowledgeBase:
-    knowledge_base = knowledge_bases.get(
-        knowledge_base_id, owner_id=owner_id
-    )
+    knowledge_base = knowledge_bases.get(knowledge_base_id, owner_id=owner_id)
     if knowledge_base is None:
         raise NotFoundError("Knowledge base not found.")
     return knowledge_base
@@ -238,7 +234,7 @@ def delete_document(
 
     if document.storage_path:
         try:
-            storage.delete(Path(document.storage_path))
+            storage.delete(document.storage_path)
         except Exception:
             logger.warning(
                 "Could not remove stored document file",

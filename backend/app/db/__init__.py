@@ -1,1 +1,1 @@
-"""Relational persistence: engine, ORM models, and repositories."""
+"""Persistence layer (Firestore metadata + Chroma vectors)."""

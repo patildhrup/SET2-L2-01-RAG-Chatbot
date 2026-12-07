@@ -1,5 +1,5 @@
 ﻿import { useEffect } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import PublicOnlyRoute from './components/common/PublicOnlyRoute';
@@ -13,6 +13,11 @@ import ChatPage from './pages/ChatPage';
 import ConversationsPage from './pages/ConversationsPage';
 import SettingsPage from './pages/SettingsPage';
 import NotFoundPage from './pages/NotFoundPage';
+
+function ChatRedirect() {
+  const { sessionId } = useParams();
+  return <Navigate to={sessionId ? `/app/chat/${sessionId}` : '/app/chat'} replace />;
+}
 
 export default function App() {
   const initialize = useAuthStore((state) => state.initialize);
@@ -45,6 +50,8 @@ export default function App() {
         </Route>
       </Route>
 
+      <Route path="/chat" element={<ChatRedirect />} />
+      <Route path="/chat/:sessionId" element={<ChatRedirect />} />
       <Route path="/home" element={<Navigate to="/" replace />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

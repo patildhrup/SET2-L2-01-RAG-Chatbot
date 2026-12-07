@@ -11,13 +11,15 @@ from app.schemas.common import APIModel
 class DocumentRead(APIModel):
     id: str
     knowledge_base_id: str
+    owner_id: str
     filename: str
     content_type: str | None
-    size_bytes: int
-    sha256: str
+    file_size: int
+    file_hash: str
+    storage_path: str | None
     status: DocumentStatus
     error_message: str | None
-    chunk_count: int
+    total_chunks: int
     created_at: datetime
     updated_at: datetime
 

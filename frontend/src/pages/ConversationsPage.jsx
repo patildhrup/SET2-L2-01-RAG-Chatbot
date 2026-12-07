@@ -39,7 +39,7 @@ export default function ConversationsPage() {
     setActionError(null);
     try {
       const session = await createSession();
-      navigate(`/chat/${session.id}`);
+      navigate(`/app/chat/${session.id}`);
     } catch (err) {
       setActionError(getErrorMessage(err, 'Could not create a new conversation.'));
     } finally {
@@ -149,7 +149,7 @@ export default function ConversationsPage() {
                     <tr key={session.id} className="hover:bg-slate-50/60">
                       <td className="px-5 py-4 sm:px-6">
                         <Link
-                          to={`/chat/${session.id}`}
+                          to={`/app/chat/${session.id}`}
                           className="group flex items-center gap-3"
                         >
                           <div className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-slate-100 text-slate-500 group-hover:bg-slate-200 group-hover:text-slate-700">

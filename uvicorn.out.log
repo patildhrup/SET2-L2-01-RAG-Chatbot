@@ -1,9 +1,0 @@
-2026-12-05 10:07:14 | INFO     | - | uvicorn.error | Started server process [19588]
-2026-12-05 10:07:14 | INFO     | - | uvicorn.error | Waiting for application startup.
-2026-12-05 10:07:14 | INFO     | - | app.services.embeddings | Embedding service configured
-2026-12-05 10:07:14 | INFO     | - | app.main | Application started
-2026-12-05 10:07:14 | INFO     | - | uvicorn.error | Application startup complete.
-2026-12-05 10:07:14 | ERROR    | - | uvicorn.error | [Errno 10048] error while attempting to bind on address ('127.0.0.1', 8000): only one usage of each socket address (protocol/network address/port) is normally permitted
-2026-12-05 10:07:14 | INFO     | - | uvicorn.error | Waiting for application shutdown.
-2026-12-05 10:07:14 | INFO     | - | app.main | Application stopped
-2026-12-05 10:07:14 | INFO     | - | uvicorn.error | Application shutdown complete.

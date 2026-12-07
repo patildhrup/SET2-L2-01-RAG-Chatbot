@@ -1,7 +1,0 @@
-2026-12-05 10:11:15 | INFO     | - | uvicorn.error | Started server process [12344]
-2026-12-05 10:11:15 | INFO     | - | uvicorn.error | Waiting for application startup.
-2026-12-05 10:11:15 | INFO     | - | app.services.embeddings | Embedding service configured
-2026-12-05 10:11:15 | INFO     | - | app.main | Application started
-2026-12-05 10:11:15 | INFO     | - | uvicorn.error | Application startup complete.
-2026-12-05 10:11:15 | INFO     | - | uvicorn.error | Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
-2026-12-05 10:11:16 | INFO     | 7d0f94f9d9574391bbe3e3eaf62ebd20 | app.access | GET /api/v1/health -> 200 in 39.56ms

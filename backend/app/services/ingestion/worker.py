@@ -76,8 +76,8 @@ class IngestionWorker:
             if not document.storage_path:
                 raise DocumentStorageError("The stored file path is missing.")
 
-            source_path = self._storage.existing_path(document.storage_path)
-            extension = Path(document.storage_path).suffix.lower()
+            source_path = self._storage.local_path(document.storage_path, document_id=document.id)
+            extension = Path(str(document.storage_path)).suffix.lower()
 
             documents.update_status(document, DocumentStatus.PROCESSING)
             session.commit()
@@ -89,7 +89,7 @@ class IngestionWorker:
                     knowledge_base_id=knowledge_base.id,
                     collection_name=knowledge_base.vector_collection,
                     filename=document.filename,
-                    sha256=document.sha256,
+                    sha256=document.file_hash,
                     extension=extension,
                     source_path=source_path,
                     upload_timestamp=document.created_at,
@@ -117,9 +117,7 @@ class IngestionWorker:
             )
         except AppError as exc:
             session.rollback()
-            message = (
-                exc.message if exc.expose else "Document processing failed."
-            )
+            message = exc.message if exc.expose else "Document processing failed."
             self._mark_failed(
                 session,
                 document_id=document_id,

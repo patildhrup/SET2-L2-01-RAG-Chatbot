@@ -1,4 +1,4 @@
-"""Database engine and session factory construction.
+"""Database engine and session factory construction for PostgreSQL.
 
 Framework-agnostic on purpose: FastAPI dependency wiring lives in
 ``app.api.deps``.
@@ -6,8 +6,7 @@ Framework-agnostic on purpose: FastAPI dependency wiring lives in
 
 from __future__ import annotations
 
-from sqlalchemy import create_engine as sa_create_engine
-from sqlalchemy import event
+from sqlalchemy import create_engine as sa_create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -17,11 +16,18 @@ from app.core.config import Settings
 def create_engine(settings: Settings) -> Engine:
     """Build the SQLAlchemy engine for the configured database."""
     url = settings.resolved_database_url
-    kwargs: dict[str, object] = {"pool_pre_ping": True, "future": True}
+    kwargs: dict[str, object] = {
+        "pool_pre_ping": True,
+        "future": True,
+        "pool_size": settings.db_pool_size,
+        "max_overflow": settings.db_max_overflow,
+        "pool_timeout": settings.db_pool_timeout,
+        "pool_recycle": settings.db_pool_recycle,
+    }
 
+    # SQLite-specific configuration (for local development)
     if url.startswith("sqlite"):
-        # FastAPI runs sync dependencies in a worker thread; SQLite connections
-        # must therefore be usable across threads.
+        kwargs = {"pool_pre_ping": True, "future": True}
         kwargs["connect_args"] = {"check_same_thread": False}
 
     engine = sa_create_engine(url, **kwargs)

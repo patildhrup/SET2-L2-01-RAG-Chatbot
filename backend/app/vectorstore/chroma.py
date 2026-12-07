@@ -31,11 +31,20 @@ def create_chroma_client(path: Path) -> ClientAPI:
     )
 
 
-def vector_collection_name(*, owner_id: str, knowledge_base_id: str) -> str:
-    """Build a Chroma-safe, tenant-qualified collection name."""
-    owner = re.sub(r"[^a-zA-Z0-9]", "", owner_id)
-    knowledge_base = re.sub(r"[^a-zA-Z0-9]", "", knowledge_base_id)
-    return f"kb_{owner}_{knowledge_base}"
+def vector_collection_name(knowledge_base_id: str, owner_id: str | None = None) -> str:
+    """Build a Chroma-safe collection name.
+
+    ChromaDB collection names allow alphanumeric, hyphen, underscore.
+    Must be 3-63 chars, start/end with alphanumeric.
+    """
+    # legacy call style: vector_collection_name(owner_id=..., knowledge_base_id=...)
+    if owner_id is None:
+        # could be called positionally as (knowledge_base_id)
+        kb = re.sub(r"[^a-zA-Z0-9_-]", "", str(knowledge_base_id))
+        return f"kb_{kb}"[:63]
+    owner = re.sub(r"[^a-zA-Z0-9_-]", "", str(owner_id))
+    kb = re.sub(r"[^a-zA-Z0-9]", "", str(knowledge_base_id))
+    return f"kb_{owner}_{kb}"[:63]
 
 
 class ChromaVectorStoreFactory:

@@ -10,8 +10,6 @@ from __future__ import annotations
 import logging
 from typing import BinaryIO
 
-from sqlalchemy.exc import IntegrityError
-
 from app.core.exceptions import NotFoundError
 from app.db.models import Document
 from app.db.repositories.documents import DocumentRepository
@@ -53,9 +51,7 @@ class IngestionService:
         content_type: str | None,
         declared_size: int | None,
     ) -> Document:
-        knowledge_base = self._knowledge_bases.get(
-            knowledge_base_id, owner_id=owner_id
-        )
+        knowledge_base = self._knowledge_bases.get(knowledge_base_id, owner_id=owner_id)
         if knowledge_base is None:
             raise NotFoundError("Knowledge base not found.")
 
@@ -76,7 +72,7 @@ class IngestionService:
         )
 
         try:
-            self._validator.validate_content(stored.path, validated.extension)
+            self._validator.validate_content(stored.local_path, validated.extension)
         except Exception:
             self._storage.delete(stored.path)
             raise
@@ -98,19 +94,13 @@ class IngestionService:
             document = self._documents.add(
                 document_id=document_id,
                 knowledge_base_id=knowledge_base.id,
+                owner_id=owner_id,
                 filename=validated.filename,
                 content_type=validated.content_type,
                 size_bytes=stored.size_bytes,
                 sha256=stored.sha256,
                 storage_path=str(stored.path),
             )
-        except IntegrityError as exc:
-            # Concurrent upload of the same bytes: the unique constraint is
-            # the authoritative duplicate check.
-            self._storage.delete(stored.path)
-            raise DuplicateDocumentError(
-                "This document has already been uploaded."
-            ) from exc
         except Exception:
             self._storage.delete(stored.path)
             raise
@@ -121,7 +111,7 @@ class IngestionService:
                 "document_id": document.id,
                 "knowledge_base_id": knowledge_base.id,
                 "owner_id": owner_id,
-                "filename": document.filename,
+                "file_name": document.filename,
                 "size_bytes": document.size_bytes,
             },
         )

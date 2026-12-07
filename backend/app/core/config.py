@@ -54,14 +54,32 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_json: bool = False
 
-    # --- Persistence -----------------------------------------------------
+    # --- Persistence (SQLite by default) ---------------------------------
+    # Optional override. If omitted, local SQLite at backend/data/app.db is used.
+    database_url: str | None = None
+    # Connection pool settings (used for non-SQLite engines)
+    db_pool_size: int = Field(default=5, ge=1, le=50)
+    db_max_overflow: int = Field(default=10, ge=0, le=50)
+    db_pool_timeout: int = Field(default=30, ge=1, le=300)
+    db_pool_recycle: int = Field(default=1800, ge=60, le=7200)
+    db_auto_create: bool = True  # Safe for local SQLite bootstrap
+
+    # Local data / file storage
     data_dir: Path = BACKEND_DIR / "data"
     uploads_dir: Path | None = None
     chroma_dir: Path | None = None
-    sqlite_path: Path | None = None
-    # Optional full SQLAlchemy URL. When unset, SQLite under DATA_DIR is used.
-    database_url: str | None = None
-    db_auto_create: bool = True
+    storage_backend: Literal["local", "supabase"] = "local"
+
+    # --- Supabase Storage (file storage only) ----------------------------
+    supabase_url: str | None = None
+    supabase_key: SecretStr | None = None
+    supabase_secret: SecretStr | None = None
+    supabase_service_role_key: SecretStr | None = None
+    supabase_storage_bucket: str = "documents"
+
+    # --- Firebase Auth (authentication only) -----------------------------
+    firebase_credentials_file: Path | None = None
+    firebase_credentials_json: SecretStr | None = None
 
     # --- Embeddings ------------------------------------------------------
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
@@ -85,7 +103,7 @@ class Settings(BaseSettings):
     auth_password_min_length: int = Field(default=8, ge=8, le=128)
     # Local development seam: keep accepting X-User-Id when enabled.
     auth_allow_legacy_header: bool = True
-    # Firebase (optional): enables /auth/firebase token exchange.
+    # Firebase (used for /auth/firebase and bearer token verification)
     firebase_api_key: SecretStr | None = None
     firebase_project_id: str | None = None
 
@@ -106,6 +124,10 @@ class Settings(BaseSettings):
     retrieval_score_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     retrieval_use_mmr: bool = False
     retrieval_mmr_lambda: float = Field(default=0.5, ge=0.0, le=1.0)
+    retrieval_min_chunks: int = Field(default=1, ge=0, le=20)
+    rag_max_context_chars: int = Field(default=12000, ge=1000, le=100000)
+    rag_max_history_messages: int = Field(default=12, ge=0, le=100)
+    rag_max_question_chars: int = Field(default=4000, ge=10, le=20000)
     chunk_size: int = Field(default=1000, ge=100, le=8000)
     chunk_overlap: int = Field(default=150, ge=0)
     max_upload_mb: int = Field(default=25, ge=1, le=512)
@@ -161,7 +183,6 @@ class Settings(BaseSettings):
         "data_dir",
         "uploads_dir",
         "chroma_dir",
-        "sqlite_path",
         "embedding_cache_dir",
         mode="before",
     )
@@ -204,12 +225,14 @@ class Settings(BaseSettings):
 
     @property
     def resolved_sqlite_path(self) -> Path:
-        return self.sqlite_path or self.data_dir / "app.db"
+        # Legacy property for SQLite development; uses data_dir
+        return self.data_dir / "app.db"
 
     @property
     def resolved_database_url(self) -> str:
         if self.database_url:
             return self.database_url
+        # Default to local SQLite for development only
         return f"sqlite+pysqlite:///{self.resolved_sqlite_path.as_posix()}"
 
     def ensure_directories(self) -> None:
@@ -217,7 +240,7 @@ class Settings(BaseSettings):
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.resolved_uploads_dir.mkdir(parents=True, exist_ok=True)
         self.resolved_chroma_dir.mkdir(parents=True, exist_ok=True)
-        if not self.database_url:
+        if not self.database_url or self.database_url.startswith("sqlite"):
             self.resolved_sqlite_path.parent.mkdir(parents=True, exist_ok=True)
 
 

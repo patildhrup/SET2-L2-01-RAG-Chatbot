@@ -38,6 +38,10 @@ class BadRequestError(AppError):
     code = "bad_request"
 
 
+class ValidationError(BadRequestError):
+    code = "validation_error"
+
+
 class UnauthorizedError(AppError):
     status_code = 401
     code = "unauthorized"

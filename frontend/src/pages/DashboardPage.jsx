@@ -215,7 +215,7 @@ export default function DashboardPage() {
                 {recentSessions.map((session) => (
                   <li key={session.id} className="py-3 first:pt-0 last:pb-0">
                     <Link
-                      to={`/chat/${session.id}`}
+                      to={`/app/chat/${session.id}`}
                       className="group flex items-start justify-between gap-4 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-400"
                     >
                       <div className="min-w-0">

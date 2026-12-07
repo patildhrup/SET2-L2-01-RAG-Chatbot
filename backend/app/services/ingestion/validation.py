@@ -114,6 +114,7 @@ class UploadValidator:
         )
 
     def validate_content(self, path: Path, extension: str) -> None:
+        path = Path(path)
         try:
             size = path.stat().st_size
         except OSError as exc:

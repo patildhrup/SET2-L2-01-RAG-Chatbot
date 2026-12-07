@@ -42,7 +42,7 @@ def _sse(event: str, data: dict[str, Any]) -> str:
 async def _stream_answer(
     *,
     service: ChatService,
-    session,
+    session: Session | None,
     owner_id: str,
     turn: ChatTurn,
     generation: GenerationService,
@@ -52,51 +52,56 @@ async def _stream_answer(
         {
             "session_id": turn.chat_session.id,
             "user_message_id": turn.user_message.id,
+            "retrieval_latency_ms": turn.retrieval_latency_ms,
+            "retrieved_chunks": turn.retrieved_chunks,
         },
     )
     if turn.citations:
         yield _sse("citations", {"citations": turn.citations})
 
     parts: list[str] = []
-    try:
-        async for text in generation.stream(messages=turn.prompt_messages):
-            if text:
-                parts.append(text)
-                yield _sse("token", {"content": text})
-    except asyncio.CancelledError:
-        # Client disconnected. Persist whatever was generated with a fresh
-        # transaction so the conversation history remains useful.
-        _persist_partial(
-            service=service,
-            session=session,
-            owner_id=owner_id,
-            turn=turn,
-            content="".join(parts),
-        )
-        raise
-    except Exception as exc:
-        logger.exception(
-            "Chat stream failed",
-            extra={"session_id": turn.chat_session.id},
-        )
-        _persist_partial(
-            service=service,
-            session=session,
-            owner_id=owner_id,
-            turn=turn,
-            content="".join(parts),
-        )
-        message = getattr(exc, "message", None) or (
-            "The assistant could not complete the response. Please try again."
-        )
-        yield _sse("error", {"message": str(message)})
-        return
+    if not turn.context_sufficient:
+        answer = NO_CONTEXT_ANSWER
+        parts.append(answer)
+        yield _sse("token", {"content": answer})
+    else:
+        try:
+            async for text in generation.stream(messages=turn.prompt_messages):
+                if text:
+                    parts.append(text)
+                    yield _sse("token", {"content": text})
+        except asyncio.CancelledError:
+            # Client disconnected. Persist whatever was generated with a fresh
+            # transaction so the conversation history remains useful.
+            _persist_partial(
+                service=service,
+                session=session,
+                owner_id=owner_id,
+                turn=turn,
+                content="".join(parts),
+            )
+            raise
+        except Exception as exc:
+            logger.exception(
+                "Chat stream failed",
+                extra={"session_id": turn.chat_session.id},
+            )
+            _persist_partial(
+                service=service,
+                session=session,
+                owner_id=owner_id,
+                turn=turn,
+                content="".join(parts),
+            )
+            message = getattr(exc, "message", None) or (
+                "The assistant could not complete the response. Please try again."
+            )
+            yield _sse("error", {"message": str(message)})
+            return
 
-    answer = "".join(parts).strip()
-    if not answer:
-        answer = NO_CONTEXT_ANSWER if not turn.citations else (
-            "I could not generate an answer from the available documents."
-        )
+        answer = "".join(parts).strip()
+        if not answer:
+            answer = NO_CONTEXT_ANSWER
     try:
         assistant = service.save_assistant(
             session_id=turn.chat_session.id,
@@ -104,9 +109,17 @@ async def _stream_answer(
             content=answer,
             citations=turn.citations or None,
         )
-        session.commit()
+        if session is not None:
+            try:
+                session.commit()
+            except Exception:
+                pass
     except Exception:
-        session.rollback()
+        if session is not None:
+            try:
+                session.rollback()
+            except Exception:
+                pass
         logger.exception(
             "Could not persist assistant message",
             extra={"session_id": turn.chat_session.id},
@@ -131,7 +144,7 @@ async def _stream_answer(
 def _persist_partial(
     *,
     service: ChatService,
-    session,
+    session: Session | None,
     owner_id: str,
     turn: ChatTurn,
     content: str,
@@ -145,9 +158,17 @@ def _persist_partial(
             content=content,
             citations=turn.citations or None,
         )
-        session.commit()
+        if session is not None:
+            try:
+                session.commit()
+            except Exception:
+                pass
     except Exception:
-        session.rollback()
+        if session is not None:
+            try:
+                session.rollback()
+            except Exception:
+                pass
         logger.exception(
             "Could not persist partial assistant message",
             extra={"session_id": turn.chat_session.id},
