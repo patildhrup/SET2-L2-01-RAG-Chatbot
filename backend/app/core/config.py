@@ -108,8 +108,9 @@ class Settings(BaseSettings):
     firebase_project_id: str | None = None
 
     # --- LLM -------------------------------------------------------------
-    groq_api_key: SecretStr | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    nvidia_api_key: SecretStr | None = None
+    nvidia_model: str = "meta/llama-3.1-8b-instruct"
+    nvidia_base_url: str | None = None
     llm_temperature: float = Field(default=0.1, ge=0.0, le=2.0)
     llm_max_tokens: int = Field(default=1024, ge=64, le=8192)
     llm_timeout_seconds: float = Field(default=30.0, ge=1.0, le=300.0)

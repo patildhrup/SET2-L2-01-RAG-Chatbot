@@ -162,7 +162,11 @@ class GenerationService:
 
     @property
     def model_name(self) -> str:
-        return getattr(self._model, "model_name", None) or getattr(self._model, "model", self._settings.groq_model)
+        return (
+            getattr(self._model, "model_name", None)
+            or getattr(self._model, "model", None)
+            or self._settings.nvidia_model
+        )
 
     def build_messages(
         self,

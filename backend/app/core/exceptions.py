@@ -86,7 +86,7 @@ class ConfigurationError(AppError):
 
 
 class UpstreamServiceError(AppError):
-    """A third-party provider (Groq, HuggingFace, ...) failed."""
+    """A third-party provider (NVIDIA, HuggingFace, ...) failed."""
 
     status_code = 502
     code = "upstream_service_error"
